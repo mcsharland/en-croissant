@@ -12,8 +12,7 @@ test("includes a single move without a comma", () => {
 });
 
 test("preserves move order and comma separation", () => {
-    expect(createEngineCacheKey(fen, ["e2e4", "e7e5", "g1f3"]))
-        .toBe(`${fen}:e2e4,e7e5,g1f3`);
+    expect(createEngineCacheKey(fen, ["e2e4", "e7e5", "g1f3"])).toBe(`${fen}:e2e4,e7e5,g1f3`);
 });
 
 test("preserves an alternative FEN with no moves", () => {
