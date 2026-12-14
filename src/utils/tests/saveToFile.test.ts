@@ -203,9 +203,7 @@ test("saving a temp file without 'Save As' keeps its origin", async () => {
     expect(saved).toBe(true);
     expect(chooseFile).not.toHaveBeenCalled();
     expect(copyFile).not.toHaveBeenCalled();
-    expect(commands.writeGame).toHaveBeenCalledWith(
-        "/tmp/temporary.pgn", 2, expect.any(String),
-    );
+    expect(commands.writeGame).toHaveBeenCalledWith("/tmp/temporary.pgn", 2, expect.any(String));
     expect(getTabs()[0]).toEqual(tab);
     expect(markSaved).toHaveBeenCalledOnce();
 });
@@ -232,9 +230,7 @@ test("'Save As' copies the temporary file before writing the selected game", asy
     });
 
     await vi.waitFor(() =>
-        expect(copyFile).toHaveBeenCalledWith(
-            "/tmp/temporary.pgn", "/docs/promoted.pgn",
-        ),
+        expect(copyFile).toHaveBeenCalledWith("/tmp/temporary.pgn", "/docs/promoted.pgn"),
     );
 
     expect(commands.writeGame).not.toHaveBeenCalled();
@@ -244,9 +240,7 @@ test("'Save As' copies the temporary file before writing the selected game", asy
     finishCopy();
     await expect(saving).resolves.toBe(true);
 
-    expect(commands.writeGame).toHaveBeenCalledWith(
-        "/docs/promoted.pgn", 2, expect.any(String),
-    );
+    expect(commands.writeGame).toHaveBeenCalledWith("/docs/promoted.pgn", 2, expect.any(String));
 
     expect(getTabs()[0].gameOrigin).toMatchObject({
         kind: "file",
@@ -262,9 +256,9 @@ test("canceling temp file 'Save As' does not copy, write or clear changes", asyn
 
     vi.mocked(chooseFile).mockResolvedValue(null);
 
-    await expect(
-        saveToFile({ dir: "/docs", tab, setTabs, store, isUserSave: true }),
-    ).resolves.toBe(false);
+    await expect(saveToFile({ dir: "/docs", tab, setTabs, store, isUserSave: true })).resolves.toBe(
+        false,
+    );
 
     expect(copyFile).not.toHaveBeenCalled();
     expect(commands.writeGame).not.toHaveBeenCalled();

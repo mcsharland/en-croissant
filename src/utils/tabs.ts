@@ -245,11 +245,7 @@ export async function saveToFile({
     if (fileOrigin && !(isTempFile && isUserSave)) {
         filePath = fileOrigin.file.path;
     } else {
-        const destination = await prepareSaveDestination(
-            dir,
-            store.getState().headers,
-            fileOrigin,
-        );
+        const destination = await prepareSaveDestination(dir, store.getState().headers, fileOrigin);
 
         if (destination === null) {
             return false;
