@@ -47,6 +47,7 @@ import { formatScore } from "@/utils/score";
 import AnalysisRow from "./AnalysisRow";
 import classes from "./BestMoves.module.css";
 import EngineSettingsForm, { type Settings } from "./EngineSettingsForm";
+import { createEngineCacheKey } from "@/utils/engineCache";
 
 export const arrowColors = [
   { strong: "blue", pale: "paleBlue" },
@@ -154,7 +155,7 @@ function BestMovesComponent({
 
   const engineVariations = useDeferredValue(
     useMemo(
-      () => ev.get(`${searchingFen}:${searchingMoves.join(",")}`),
+      () => ev.get(createEngineCacheKey(searchingFen, searchingMoves)),
       [ev, searchingFen, searchingMoves],
     ),
   );

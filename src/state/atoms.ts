@@ -38,6 +38,7 @@ import { genID, type Tab, tabSchema } from "@/utils/tabs";
 import { getEnginesDir } from "../utils/directories";
 import type { Session } from "../utils/session";
 import { createAsyncZodStorage, createZodStorage } from "./utils";
+import { createEngineCacheKey } from "@/utils/engineCache";
 
 const zodArray = <Input, Output>(itemSchema: z.ZodType<Output, z.ZodTypeDef, Input>) => {
     const catchValue = {} as never;
@@ -615,8 +616,8 @@ export const bestMovesFamily = atomFamily(
                     finalFen = makeFen(pos.toSetup());
                 }
                 const moves =
-                    engineMoves.get(`${swapMove(finalFen)}:`) ||
-                    engineMoves.get(`${fen}:${gameMoves.join(",")}`);
+                    engineMoves.get(createEngineCacheKey(swapMove(finalFen), [])) ||
+                    engineMoves.get(createEngineCacheKey(fen, gameMoves));
                 if (moves && moves.length > 0) {
                     const bestWinChange = getWinChance(
                         normalizeScore(moves[0].score.value, pos?.turn || "white"),
@@ -662,8 +663,8 @@ export const firstEngineWithLinesFamily = atomFamily(
             for (const engine of engines.filter((e) => e.loaded)) {
                 const engineMoves = get(engineMovesFamily({ tab, engine: engine.id }));
                 const moves =
-                    engineMoves.get(`${swapMove(finalFen)}:`) ||
-                    engineMoves.get(`${fen}:${gameMoves.join(",")}`);
+                    engineMoves.get(createEngineCacheKey(swapMove(finalFen), [])) ||
+                    engineMoves.get(createEngineCacheKey(fen, gameMoves));
 
                 if (moves && moves.length > 0) {
                     return engine.id;

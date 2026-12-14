@@ -28,6 +28,7 @@ import {
 import { getBestMoves as lichessGetBestMoves } from "@/utils/lichess/api";
 import { useThrottledEffect } from "@/utils/misc";
 import { TreeStateContext } from "../common/TreeStateContext";
+import { createEngineCacheKey } from "@/utils/engineCache";
 
 function EvalListener() {
   const [engines] = useAtom(enginesAtom);
@@ -151,11 +152,11 @@ function EngineListener({
         startTransition(() => {
           setEngineVariation((prev) => {
             const newMap = new Map(prev);
-            newMap.set(`${searchingFen}:${searchingMoves.join(",")}`, ev);
+            newMap.set(createEngineCacheKey(searchingFen, searchingMoves), ev);
             if (threat) {
-              newMap.delete(`${fen}:${moves.join(",")}`);
+              newMap.delete(createEngineCacheKey(fen, moves));
             } else if (finalFen && !isCheck) {
-              newMap.delete(`${swapMove(finalFen)}:`);
+              newMap.delete(createEngineCacheKey(swapMove(finalFen), []));
             }
             return newMap;
           });
@@ -224,7 +225,7 @@ function EngineListener({
               const [progress, bestMoves] = moves;
               setEngineVariation((prev) => {
                 const newMap = new Map(prev);
-                newMap.set(`${searchingFen}:${searchingMoves.join(",")}`, bestMoves);
+                newMap.set(createEngineCacheKey(searchingFen, searchingMoves), bestMoves);
                 return newMap;
               });
               setProgress(progress);

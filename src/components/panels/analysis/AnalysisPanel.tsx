@@ -45,6 +45,7 @@ import LogsPanel from "./LogsPanel";
 import ReportPanel from "./ReportPanel";
 import ScoreBubble from "./ScoreBubble";
 import TablebaseInfo from "./TablebaseInfo";
+import { createEngineCacheKey } from "@/utils/engineCache";
 
 function AnalysisPanel() {
   const { t } = useTranslation();
@@ -304,7 +305,7 @@ function EngineSummary({
   const [ev] = useAtom(engineMovesFamily({ engine: engine.id, tab: activeTab! }));
 
   const curEval = useDeferredValue(
-    useMemo(() => ev.get(`${fen}:${moves.join(",")}`), [ev, fen, moves]),
+    useMemo(() => ev.get(createEngineCacheKey(fen, moves)), [ev, fen, moves]),
   );
   const score = curEval && curEval.length > 0 ? curEval[0].score : null;
 
