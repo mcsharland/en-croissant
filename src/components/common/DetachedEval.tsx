@@ -21,6 +21,7 @@ import { positionFromFen, swapMove } from "@/utils/chessops";
 import type { EngineSettings } from "@/utils/engines";
 import ScoreBubble from "../panels/analysis/ScoreBubble";
 import { TreeStateContext } from "./TreeStateContext";
+import { createEngineCacheKey } from "@/utils/engineCache";
 
 function DetachedEval() {
   const [detachedEngineId, setDetachedEngineId] = useAtom(currentDetachedEngineAtom);
@@ -103,7 +104,7 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
 
   const engineVariations = useDeferredValue(
     useMemo(
-      () => ev.get(`${searchingFen}:${searchingMoves.join(",")}`),
+      () => ev.get(createEngineCacheKey(searchingFen, searchingMoves)),
       [ev, searchingFen, searchingMoves],
     ),
   );
