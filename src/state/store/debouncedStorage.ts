@@ -49,6 +49,18 @@ function bindFlushHandlers() {
     flushHandlersBound = true;
 }
 
+// unlike the debounced adapter, this only reads the committed storage value
+export function readPersistedSessionSnapshot(name: string): string | null {
+    return sessionStorage.getItem(name);
+}
+
+export function copyPersistedSessionSnapshot(source: string, destination: string): void {
+    const snapshot = readPersistedSessionSnapshot(source);
+    if (snapshot) {
+        sessionStorage.setItem(destination, snapshot);
+    }
+}
+
 export function createDebouncedSessionStorage<S>(delay = DEBOUNCE_MS): PersistStorage<S> {
     bindFlushHandlers();
 
@@ -59,7 +71,7 @@ export function createDebouncedSessionStorage<S>(delay = DEBOUNCE_MS): PersistSt
                 return pending as StorageValue<S>;
             }
 
-            const stored = sessionStorage.getItem(name);
+            const stored = readPersistedSessionSnapshot(name);
             return stored ? (JSON.parse(stored) as StorageValue<S>) : null;
         },
         setItem: (name, value) => {

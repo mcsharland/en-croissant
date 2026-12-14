@@ -10,6 +10,10 @@ import { match } from "ts-pattern";
 import { commands } from "@/bindings";
 import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
+import {
+  copyPersistedSessionSnapshot,
+  readPersistedSessionSnapshot,
+} from "@/state/store/debouncedStorage";
 import { createTab, genID, isPersistentGameOrigin, type Tab } from "@/utils/tabs";
 import { unwrap } from "@/utils/unwrap";
 import BoardAnalysis from "../boards/BoardAnalysis";
@@ -48,7 +52,7 @@ export default function BoardsPage() {
     async (value: string | null, forced?: boolean) => {
       if (value !== null) {
         const closedTab = tabs.find((tab) => tab.value === value);
-        const tabState = JSON.parse(sessionStorage.getItem(value) || "{}");
+        const tabState = JSON.parse(readPersistedSessionSnapshot(value) || "{}");
 
         if (isPersistentGameOrigin(closedTab) && tabState?.state?.dirty && !forced) {
           setPendingCloseTab(value);
@@ -111,9 +115,7 @@ export default function BoardsPage() {
     (value: string) => {
       const id = genID();
       const tab = tabs.find((tab) => tab.value === value);
-      if (sessionStorage.getItem(value)) {
-        sessionStorage.setItem(id, sessionStorage.getItem(value) || "");
-      }
+      copyPersistedSessionSnapshot(value, id);
 
       if (tab) {
         setTabs((prev) => [
