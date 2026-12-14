@@ -11,8 +11,8 @@ import { commands } from "@/bindings";
 import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import {
-    copyPersistedSessionSnapshot,
-    readPersistedSessionSnapshot,
+  copyPersistedSessionSnapshot,
+  readPersistedSessionSnapshot,
 } from "@/state/store/debouncedStorage";
 import { createTab, genID, isPersistentGameOrigin, type Tab } from "@/utils/tabs";
 import { unwrap } from "@/utils/unwrap";
