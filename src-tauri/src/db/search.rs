@@ -14,7 +14,9 @@ use std::{
 
 use crate::{db::models::*, error::Error, AppState};
 
-use super::{duckdb_pool_key, get_duckdb_pool, Connection, GameQuery, Sides};
+use super::{
+    append_explicit_side_filters, duckdb_pool_key, get_duckdb_pool, Connection, GameQuery, Sides,
+};
 
 const POSITION_CACHE_CAPACITY: usize = 4096;
 
@@ -143,44 +145,10 @@ fn build_position_where_clauses(query: &GameQuery, full_fen: Option<&str>) -> Ve
 
     match query.sides.as_ref() {
         Some(Sides::WhiteBlack) => {
-            if let Some(player1) = query.player1.as_deref() {
-                clauses.push(format!("white = {}", sql_literal(player1)));
-            }
-            if let Some(player2) = query.player2.as_deref() {
-                clauses.push(format!("black = {}", sql_literal(player2)));
-            }
-            if let Some(range1) = query.range1 {
-                clauses.push(format!(
-                    "white_rating BETWEEN {} AND {}",
-                    range1.0, range1.1
-                ));
-            }
-            if let Some(range2) = query.range2 {
-                clauses.push(format!(
-                    "black_rating BETWEEN {} AND {}",
-                    range2.0, range2.1
-                ));
-            }
+            append_explicit_side_filters(&mut clauses, query, ["white", "black"]);
         }
         Some(Sides::BlackWhite) => {
-            if let Some(player1) = query.player1.as_deref() {
-                clauses.push(format!("black = {}", sql_literal(player1)));
-            }
-            if let Some(player2) = query.player2.as_deref() {
-                clauses.push(format!("white = {}", sql_literal(player2)));
-            }
-            if let Some(range1) = query.range1 {
-                clauses.push(format!(
-                    "black_rating BETWEEN {} AND {}",
-                    range1.0, range1.1
-                ));
-            }
-            if let Some(range2) = query.range2 {
-                clauses.push(format!(
-                    "white_rating BETWEEN {} AND {}",
-                    range2.0, range2.1
-                ));
-            }
+            append_explicit_side_filters(&mut clauses, query, ["black", "white"]);
         }
         Some(Sides::Any) => {
             let player1 = query.player1.as_deref();
@@ -398,4 +366,101 @@ pub async fn is_position_in_db(
 
     let exists = db.query_row(&sql, [], |row| row.get::<_, bool>(0))?;
     Ok(exists)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::build_game_where_clauses;
+    use super::*;
+
+    #[test]
+    fn side_filters_preserve_order_and_optional_fields() {
+        let cases = [
+            (
+                Sides::WhiteBlack,
+                [
+                    "white = 'Alice'",
+                    "black = 'Bob'",
+                    "white_rating BETWEEN 1800 AND 2000",
+                    "black_rating BETWEEN 2100 AND 2300",
+                ],
+            ),
+            (
+                Sides::BlackWhite,
+                [
+                    "black = 'Alice'",
+                    "white = 'Bob'",
+                    "black_rating BETWEEN 1800 AND 2000",
+                    "white_rating BETWEEN 2100 AND 2300",
+                ],
+            ),
+        ];
+
+        for (sides, expected_clauses) in cases {
+            for mask in 0..16 {
+                let query = GameQuery {
+                    sides: Some(sides.clone()),
+                    player1: (mask & 1 != 0).then(|| "Alice".to_owned()),
+                    player2: (mask & 2 != 0).then(|| "Bob".to_owned()),
+                    range1: (mask & 4 != 0).then_some((1800, 2000)),
+                    range2: (mask & 8 != 0).then_some((2100, 2300)),
+                    ..Default::default()
+                };
+
+                let expected: Vec<String> = expected_clauses
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| mask & (1 << *index) != 0)
+                    .map(|(_, clause)| (*clause).to_owned())
+                    .collect();
+
+                assert_eq!(build_game_where_clauses(&query), expected);
+                assert_eq!(build_position_where_clauses(&query, None), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn side_filters_retain_pairing() {
+        let query = GameQuery {
+            sides: Some(Sides::Any),
+            player1: Some("Alice".to_owned()),
+            player2: Some("Bob".to_owned()),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            build_game_where_clauses(&query),
+            vec![
+                "(white = 'Alice' OR black = 'Alice')",
+                "(white = 'Bob' OR black = 'Bob')",
+            ]
+        );
+
+        assert_eq!(
+            build_position_where_clauses(&query, None),
+            vec![
+                "((white = 'Alice' AND black = 'Bob') OR (white = 'Bob' AND black = 'Alice'))"
+            ]
+        );
+    }
+
+    #[test]
+    fn missing_sides_retain_defaults() {
+        let query = GameQuery {
+            player1: Some("Alice".to_owned()),
+            range2: Some((2100, 2300)),
+            ..Default::default()
+        };
+
+        assert!(build_game_where_clauses(&query).is_empty());
+
+        assert_eq!(
+            build_position_where_clauses(&query, None),
+            vec![
+                "white = 'Alice'",
+                "black_rating BETWEEN 2100 AND 2300"
+            ]
+        );
+    }
 }

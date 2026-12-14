@@ -562,6 +562,31 @@ pub struct QueryResponse<T> {
     pub count: Option<i32>,
 }
 
+fn append_explicit_side_filters(
+    clauses: &mut Vec<String>,
+    query: &GameQuery,
+    [player1_color, player2_color]: [&str; 2],
+) {
+    if let Some(player1) = query.player1.as_deref() {
+        clauses.push(format!("{player1_color} = {}", sql_literal(player1)));
+    }
+    if let Some(player2) = query.player2.as_deref() {
+        clauses.push(format!("{player2_color} = {}", sql_literal(player2)));
+    }
+    if let Some(range1) = query.range1 {
+        clauses.push(format!(
+            "{player1_color}_rating BETWEEN {} AND {}",
+            range1.0, range1.1
+        ));
+    }
+    if let Some(range2) = query.range2 {
+        clauses.push(format!(
+            "{player2_color}_rating BETWEEN {} AND {}",
+            range2.0, range2.1
+        ));
+    }
+}
+
 fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
     let mut clauses = Vec::new();
 
@@ -589,44 +614,10 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
 
     match query.sides.as_ref() {
         Some(Sides::WhiteBlack) => {
-            if let Some(player1) = query.player1.as_deref() {
-                clauses.push(format!("white = {}", sql_literal(player1)));
-            }
-            if let Some(player2) = query.player2.as_deref() {
-                clauses.push(format!("black = {}", sql_literal(player2)));
-            }
-            if let Some(range1) = query.range1 {
-                clauses.push(format!(
-                    "white_rating BETWEEN {} AND {}",
-                    range1.0, range1.1
-                ));
-            }
-            if let Some(range2) = query.range2 {
-                clauses.push(format!(
-                    "black_rating BETWEEN {} AND {}",
-                    range2.0, range2.1
-                ));
-            }
+            append_explicit_side_filters(&mut clauses, query, ["white", "black"]);
         }
         Some(Sides::BlackWhite) => {
-            if let Some(player1) = query.player1.as_deref() {
-                clauses.push(format!("black = {}", sql_literal(player1)));
-            }
-            if let Some(player2) = query.player2.as_deref() {
-                clauses.push(format!("white = {}", sql_literal(player2)));
-            }
-            if let Some(range1) = query.range1 {
-                clauses.push(format!(
-                    "black_rating BETWEEN {} AND {}",
-                    range1.0, range1.1
-                ));
-            }
-            if let Some(range2) = query.range2 {
-                clauses.push(format!(
-                    "white_rating BETWEEN {} AND {}",
-                    range2.0, range2.1
-                ));
-            }
+            append_explicit_side_filters(&mut clauses, query, ["black", "white"]);
         }
         Some(Sides::Any) => {
             if let Some(player1) = query.player1.as_deref() {
