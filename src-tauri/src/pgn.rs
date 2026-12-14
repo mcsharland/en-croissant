@@ -10,6 +10,29 @@ use crate::{error::Error, AppState};
 
 const GAME_OFFSET_FREQ: usize = 100;
 
+#[derive(Default)]
+struct GameBoundary {
+    in_comment: bool,
+    seen_body: bool,
+}
+
+impl GameBoundary {
+    fn starts_next_game(&mut self, line: &str) -> bool {
+        let is_header = !self.in_comment && line.starts_with('[');
+        for c in line.chars() {
+            match c {
+                '{' => self.in_comment = true,
+                '}' => self.in_comment = false,
+                _ => {}
+            }
+        }
+
+        let starts_next = is_header && self.seen_body;
+        self.seen_body = !is_header;
+        starts_next
+    }
+}
+
 struct PgnParser {
     reader: BufReader<File>,
     line: String,
@@ -68,10 +91,9 @@ impl PgnParser {
 
     /// Skip n games, and return the number of bytes read
     fn skip_games(&mut self, n: usize) -> io::Result<usize> {
-        let mut new_game = false;
+        let mut boundary = GameBoundary::default();
         let mut skipped = 0;
         let mut count = 0;
-        let mut in_comment = false;
 
         if n == 0 {
             return Ok(0);
@@ -88,25 +110,12 @@ impl PgnParser {
             if bytes == 0 {
                 break;
             }
-            let is_header = !in_comment && line.starts_with('[');
-            for c in line.chars() {
-                match c {
-                    '{' => in_comment = true,
-                    '}' => in_comment = false,
-                    _ => {}
+            if boundary.starts_next_game(&line) {
+                count += 1;
+                if count == n {
+                    self.reader.seek(SeekFrom::Current(-(bytes as i64)))?;
+                    break;
                 }
-            }
-            if is_header {
-                if new_game {
-                    count += 1;
-                    if count == n {
-                        self.reader.seek(SeekFrom::Current(-(bytes as i64)))?;
-                        break;
-                    }
-                    new_game = false;
-                }
-            } else {
-                new_game = true;
             }
             line.clear();
         }
@@ -114,8 +123,7 @@ impl PgnParser {
     }
 
     fn read_game(&mut self) -> io::Result<String> {
-        let mut new_game = false;
-        let mut in_comment = false;
+        let mut boundary = GameBoundary::default();
         self.game.clear();
         loop {
             let res = self.reader.read_line(&mut self.line);
@@ -126,20 +134,8 @@ impl PgnParser {
             if bytes == 0 {
                 break;
             }
-            let is_header = !in_comment && self.line.starts_with('[');
-            for c in self.line.chars() {
-                match c {
-                    '{' => in_comment = true,
-                    '}' => in_comment = false,
-                    _ => {}
-                }
-            }
-            if is_header {
-                if new_game {
-                    break;
-                }
-            } else {
-                new_game = true;
+            if boundary.starts_next_game(&self.line) {
+                break;
             }
             self.game.push_str(&self.line);
             self.line.clear();
@@ -328,6 +324,13 @@ mod tests {
         fs::write(&path, contents).unwrap();
         (dir, path)
     }
+
+    const MULTILINE: &str = concat!(
+        "[Event \"Test\"]\r\n[Result \"1-0\"]\r\n\r\n",
+        "1. e4 {A multiline comment\r\n",
+        "[Event \"Not a game\"]\r\n",
+        "continued comment} e5 1-0\r\n\r\n",
+    );
 
     #[test]
     fn replacing_game_preserves_other_games() {
